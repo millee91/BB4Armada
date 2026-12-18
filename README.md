@@ -27,6 +27,10 @@ The public updater uses anonymous GitHub release metadata and downloads; users d
 
 The candidate build workflow does not use a private checkout or custom GitHub secret. The public binaries have not yet been device-validated. The history check does not prove redistribution rights or review submodule histories; dependency and online transport review remains necessary before a verified release. Private game-code variants are not part of this source migration.
 
+## Third-party licenses
+
+See [LICENSE-AUDIT.md](LICENSE-AUDIT.md) and [license evidence workflows](https://github.com/millee91/BB4Armada/actions/workflows/license-evidence.yml). Source-level review and portions of the artifact review have been completed, including the 118 Windows CLI Cargo packages used by Orbis; outstanding release checklist items are tracked there. No official binary release should be published before the checklist is resolved.
+
 ## Game data and credits
 
 Users must supply their own lawfully obtained game files. No PKGs, game executable dumps, game assets, decryption keys or precompiled game-specific AOT libraries are distributed. Do not upload game files or logs containing credentials to issues. All new code and dependencies must have documented redistribution rights; preserve upstream license and copyright notices.

@@ -1,0 +1,31 @@
+name: Third-party license evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/license-evidence.yml'
+      - 'scripts/audit-orbis-licenses.py'
+permissions:
+  contents: read
+jobs:
+  orbis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch exact upstream source and collect Windows CLI licenses
+        run: |
+          set -euo pipefail
+          git clone --quiet --single-branch --branch v0.6.0 https://github.com/Antti/orbis.git orbis-source
+          test "$(git -C orbis-source rev-parse HEAD)" = 13b95bb92d8635cae186de78a6041bce5192652e
+          rustup toolchain install stable --profile minimal
+          python3 scripts/audit-orbis-licenses.py orbis-source license-evidence
+          git -C orbis-source rev-parse HEAD > license-evidence/source-commit.txt
+          cp orbis-source/Cargo.lock license-evidence/Cargo.lock
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbis-windows-license-evidence
+          path: license-evidence/
+          if-no-files-found: error

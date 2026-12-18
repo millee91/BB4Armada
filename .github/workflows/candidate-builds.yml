@@ -1,6 +1,10 @@
 name: Candidate tooling builds
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/candidate-builds.yml
   workflow_dispatch:
     inputs:
       component:
@@ -70,7 +74,7 @@ jobs:
             audit-rebuild
           key: public-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
   core:
-    if: inputs.component == 'both' || inputs.component == 'core'
+    if: github.event_name == 'push' || inputs.component == 'both' || inputs.component == 'core'
     needs: audit
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
@@ -133,6 +137,34 @@ jobs:
           path: core-result/build.log
           if-no-files-found: ignore
           retention-days: 7
+
+  publish:
+    if: github.event_name == 'push'
+    needs: core
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download ARM64 candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: BB4Armada-Core-candidate
+          path: core-result
+      - name: Publish test prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(tar -xOzf core-result/bloodborne-linux-arm64.tar.gz bloodborne-linux-arm64/release-tag.txt | tr -d '\r\n')"
+          [[ "$tag" =~ ^bloodborne-armada-[0-9]{8}-[0-9]+(-a[0-9]+)?$ ]]
+          gh release create "$tag" \
+            core-result/bloodborne-linux-arm64.tar.gz \
+            core-result/SHA256SUMS \
+            core-result/corresponding-source.tar.gz \
+            --prerelease \
+            --title "BB4Armada test candidate $tag" \
+            --notes "Automated ARM64 candidate built from the public BB4Armada-Core source. This is a prerelease for device testing."
 
   rebuild:
     if: inputs.component == 'both' || inputs.component == 'rebuild'

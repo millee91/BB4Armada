@@ -1,0 +1,21 @@
+name: Demote untested BB4Armada stable release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  demote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark untested release as prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method PATCH repos/millee91/BB4Armada/releases/487999369 \
+            -F prerelease=true -f make_latest=false
+          gh api repos/millee91/BB4Armada/releases/487999369 --jq '.prerelease' | grep -Fx true

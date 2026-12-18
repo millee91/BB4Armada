@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --quiet --single-branch --branch master https://github.com/millee91/BB4Armada-Core.git core
-          git -C core checkout --quiet --detach 56ebf95d58b445f8862861395cb3d7352900ac04
+          git -C core checkout --quiet --detach 7c8e34bbea8178590b90d16ff20c73dfae750a56
           git -C core rev-parse HEAD
       - name: Compile candidate runtime tooling
         shell: bash
@@ -74,7 +74,7 @@ jobs:
           retention-days: 7
 
   rebuild:
-    if: github.event_name == 'push' || inputs.component == 'both' || inputs.component == 'rebuild'
+    if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[core-only]')) || inputs.component == 'both' || inputs.component == 'rebuild'
     needs: audit
     runs-on: ubuntu-latest
     timeout-minutes: 360

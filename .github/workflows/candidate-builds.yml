@@ -24,14 +24,51 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
+      - name: Restore public history cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            audit-main
+            audit-core
+            audit-rebuild
+          key: public-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            public-history-v1-
       - name: Review cloned public source histories
         shell: bash
         run: |
           set -euo pipefail
-          git clone --quiet https://github.com/millee91/BB4Armada.git audit-main
-          git clone --quiet https://github.com/millee91/BB4Armada-Core.git audit-core
-          git clone --quiet https://github.com/millee91/BB4Armada-Rebuild.git audit-rebuild
+          clone_audit() {
+            local url="$1" dest="$2" attempt
+            for attempt in 1 2 3 4 5; do
+              if [ -d "$dest/.git" ]; then
+                test "$(git -C "$dest" remote get-url origin)" = "$url"
+                if git -C "$dest" -c http.version=HTTP/1.1 fetch --quiet --prune --tags origin; then
+                  git -C "$dest" checkout --quiet --detach refs/remotes/origin/HEAD
+                  return 0
+                fi
+              else
+                if git -c http.version=HTTP/1.1 clone --quiet "$url" "$dest"; then return 0; fi
+                rm -rf -- "$dest"
+              fi
+              if [ "$attempt" -eq 5 ]; then return 1; fi
+              echo "Audit source fetch failed (attempt $attempt/5); retrying"
+              sleep "$((attempt * 15))"
+            done
+          }
+          clone_audit https://github.com/millee91/BB4Armada.git audit-main
+          clone_audit https://github.com/millee91/BB4Armada-Core.git audit-core
+          clone_audit https://github.com/millee91/BB4Armada-Rebuild.git audit-rebuild
           python3 audit-main/scripts/publication-audit.py audit-main audit-core audit-rebuild
+      - name: Save public history cache
+        if: always() && !cancelled()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            audit-main
+            audit-core
+            audit-rebuild
+          key: public-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
   core:
     if: inputs.component == 'both' || inputs.component == 'core'
     needs: audit
@@ -42,15 +79,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --quiet --single-branch --branch master https://github.com/millee91/BB4Armada-Core.git core
-          git -C core checkout --quiet --detach 7c8e34bbea8178590b90d16ff20c73dfae750a56
+          pin=0e3c5f940fd04beeeab913b7a288a48fa228c3c4
+          git init --quiet core
+          git -C core remote add origin https://github.com/millee91/BB4Armada-Core.git
+          for attempt in 1 2 3 4 5; do
+            if git -C core -c http.version=HTTP/1.1 fetch --quiet --depth 1 origin "$pin"; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then exit 1; fi
+            echo "Core fetch failed (attempt $attempt/5); retrying"
+            sleep "$((attempt * 15))"
+          done
+          git -C core checkout --quiet --detach FETCH_HEAD
+          test "$(git -C core rev-parse HEAD)" = "$pin"
           git -C core rev-parse HEAD
+      - name: Restore immutable source cache
+        uses: actions/cache/restore@v4
+        with:
+          path: core-source-cache
+          key: core-source-v1-${{ hashFiles('core/armada/fetch-sources.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            core-source-v1-${{ hashFiles('core/armada/fetch-sources.sh') }}-
+      - name: Prepare pinned sources on the runner
+        run: bash core/armada/fetch-sources.sh "$GITHUB_WORKSPACE/core-source-cache"
+      - name: Save immutable source cache
+        if: always() && !cancelled() && hashFiles('core/armada/fetch-sources.sh') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: core-source-cache
+          key: core-source-v1-${{ hashFiles('core/armada/fetch-sources.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Compile candidate runtime tooling
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/core-result"
-          bash core/armada/ci-build.sh "$GITHUB_WORKSPACE/core-result"
+          BB_SOURCE_CACHE="$GITHUB_WORKSPACE/core-source-cache" bash core/armada/ci-build.sh "$GITHUB_WORKSPACE/core-result"
       - name: Upload source and candidate archive
         uses: actions/upload-artifact@v4
         with:

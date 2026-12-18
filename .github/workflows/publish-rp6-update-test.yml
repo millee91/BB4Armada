@@ -1,0 +1,57 @@
+name: Publish RP6 update test prerelease
+on:
+  workflow_run:
+    workflows: ["Candidate tooling builds"]
+    types: [completed]
+    branches: [candidate-test-20261218]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.event.workflow_run.id == 50383589379 && github.event.workflow_run.head_sha == '0380d678275ec1ee8159cfbf199f0fcd2ca9554d' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: millee91/BB4Armada
+      RUN_ID: '50383589379'
+      OLD_TAG: bloodborne-armada-20261218-50379534726
+    steps:
+      - name: Verify completed candidate and prepare assets
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .conclusion | grep -Fx success
+          mkdir core rebuild release runtime
+          gh run download "$RUN_ID" --repo "$REPO" --name BB4Armada-Core-candidate --dir core
+          (cd core && sha256sum -c SHA256SUMS)
+          tar -xzf core/bloodborne-linux-arm64.tar.gz -C runtime
+          root=runtime/bloodborne-linux-arm64
+          tag=$(cat "$root/release-tag.txt")
+          [[ "$tag" =~ ^bloodborne-armada-[0-9]{8}-$RUN_ID(-a[0-9]+)?$ ]]
+          test "$tag" != "$OLD_TAG"
+          test -x "$root/updater.py"
+          test ! -e "$root/.candidate-build"
+          grep -Fq 'installing the verified update automatically' "$root/updater.py"
+          cp core/bloodborne-linux-arm64.tar.gz core/corresponding-source.tar.gz core/SHA256SUMS release/
+          gh release download "$OLD_TAG" --repo "$REPO" --dir rebuild \
+             --pattern 'BB4Armada-Rebuild-*' --pattern FEX-source.tar.gz \
+             --pattern dependency-sources.tar.gz --pattern Rebuild-SHA256SUMS.txt \
+             --pattern Rebuild-source-commit.txt
+          for name in BB4Armada-Rebuild-windows-x86_64.zip BB4Armada-Rebuild-source.tar.gz FEX-source.tar.gz dependency-sources.tar.gz Rebuild-SHA256SUMS.txt Rebuild-source-commit.txt; do
+            test -s "rebuild/$name"
+            cp "rebuild/$name" release/
+          done
+          (cd release && sha256sum *.tar.gz *.zip Rebuild-source-commit.txt > RELEASE-SHA256SUMS.txt)
+          cat > notes.md <<'NOTES'
+          RP6 updater validation build. The runtime source and dependency revisions are identical to the preceding updater candidate. The new release version allows testing the automatic download, SHA-256 verification, activation and subsequent game launch on RP6.
+          
+          Prerelease pending on-device validation. Existing game files, local AOT libraries and saves are intended to remain in place.
+          NOTES
+          printf 'TAG=%s\n' "$tag" >> "$GITHUB_ENV"
+      - name: Publish prerelease
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" release/* --repo "$REPO" --draft --prerelease --latest=false \
+             --title 'BB4Armada RP6 Update Test' --notes-file notes.md
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease --latest=false
+          gh api "repos/$REPO/releases/tags/$TAG" --jq 'select(.draft == false and .prerelease == true) | .tag_name' | grep -Fx "$TAG"

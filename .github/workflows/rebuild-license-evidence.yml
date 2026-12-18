@@ -1,0 +1,55 @@
+name: Windows candidate license evidence
+on:
+  workflow_run:
+    workflows: ["Candidate tooling builds"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Candidate build run ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch candidate Rebuild archive
+        uses: actions/download-artifact@v4
+        with:
+          name: BB4Armada-Rebuild-candidate
+          run-id: ${{ github.event.workflow_run.id || inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Enumerate Windows distribution and corresponding source
+        run: |
+          set -euo pipefail
+          mkdir extracted evidence
+          cd candidate
+          sha256sum -c SHA256SUMS
+          unzip -Z1 BB4Armada-Rebuild-windows-x86_64.zip > ../evidence/runtime-files.txt
+          unzip -q BB4Armada-Rebuild-windows-x86_64.zip -d ../extracted
+          for archive in *.tar.gz; do
+            tar -tzf "$archive" > "../evidence/$archive.files.txt"
+          done
+          cd ..
+          d=extracted/BB4Armada-Rebuild-windows-x86_64
+          cp -a "$d/licenses" evidence/runtime-licenses
+          find "$d" -type f \( -iname '*.exe' -o -iname '*.dll' \) | while IFS= read -r f; do
+            printf '\n%s\n' "$f"
+            objdump -p "$f" | grep 'DLL Name:' || true
+          done > evidence/pe-imports.txt
+          cat evidence/runtime-files.txt evidence/pe-imports.txt
+          if test -f "$d/licenses/orbis/dependencies/inventory.json"; then
+            echo "Orbis dependency inventory included."
+          else
+            echo "::warning::Candidate predates Orbis transitive notice collection. Do not treat as release-approved."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rebuild-candidate-license-evidence
+          path: evidence/
+          if-no-files-found: error

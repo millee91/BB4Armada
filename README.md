@@ -15,14 +15,17 @@ Unofficial Bloodborne integration project for ArmadaOS and Linux ARM64 handhelds
 
 ## Status
 
-Public project setup is in progress. The component forks have separate `armada-migration` branches for work under review:
+The component migration branches have been integrated into the public default branches ([Core master](https://github.com/millee91/BB4Armada-Core/tree/master) and [Rebuild main](https://github.com/millee91/BB4Armada-Rebuild/tree/main)).
 
-- [Core migration branch](https://github.com/millee91/BB4Armada-Core/tree/armada-migration)
-- [Rebuild migration branch](https://github.com/millee91/BB4Armada-Rebuild/tree/armada-migration)
+The public updater uses anonymous GitHub release metadata and downloads; users do not need a personal access token. The public Windows GUI persists diagnostic output locally even on failed runs.
 
-The public updater uses anonymous GitHub release metadata and downloads; users do not need a personal access token. Rebuild's existing error handling and log output were reported working in the private test build, but that result does not validate the public fork.
+## Candidate builds
 
-No release is being published during migration. The [manual publication audit](https://github.com/millee91/BB4Armada/actions/workflows/publication-audit.yml) inspects public source snapshots for selected sensitive filenames and credential patterns, without building or releasing anything. This limited check does not replace full history, licensing, or provenance review.
+- [Candidate tooling builds](https://github.com/millee91/BB4Armada/actions/workflows/candidate-builds.yml) — manually compile Core and/or Rebuild; generates downloadable Actions artifacts and checksums, without publishing a release.
+- [Offline tooling checks](https://github.com/millee91/BB4Armada/actions/workflows/offline-tooling-checks.yml) — updater tests and helper syntax.
+- [Publication audit](https://github.com/millee91/BB4Armada/actions/workflows/publication-audit.yml) — selected filenames and credential patterns in cloned Git histories.
+
+The candidate build workflow does not use a private checkout or custom GitHub secret. The public binaries have not yet been device-validated. The history check does not prove redistribution rights or review submodule histories; dependency and online transport review remains necessary before a verified release. Private game-code variants are not part of this source migration.
 
 ## Game data and credits
 

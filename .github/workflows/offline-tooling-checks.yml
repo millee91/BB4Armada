@@ -10,11 +10,11 @@ jobs:
   updater:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch public Core migration source
+      - name: Fetch public Core source
         shell: bash
         run: |
           set -euo pipefail
-          git clone --quiet --depth 1 --single-branch --branch armada-migration https://github.com/millee91/BB4Armada-Core.git core
+          git clone --quiet --depth 1 --single-branch --branch master https://github.com/millee91/BB4Armada-Core.git core
       - name: Verify the offline updater and helper syntax
         shell: bash
         run: |

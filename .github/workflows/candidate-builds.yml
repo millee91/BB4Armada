@@ -1,0 +1,141 @@
+name: Candidate tooling builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Component to compile (test artifacts only)
+        type: choice
+        options:
+          - both
+          - core
+          - rebuild
+        default: both
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bb4armada-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  core:
+    if: inputs.component == 'both' || inputs.component == 'core'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - name: Fetch public Core source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --single-branch --branch master https://github.com/millee91/BB4Armada-Core.git core
+          git -C core rev-parse HEAD
+      - name: Compile candidate runtime tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/core-result"
+          bash core/armada/ci-build.sh "$GITHUB_WORKSPACE/core-result"
+      - name: Upload source and candidate archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: BB4Armada-Core-candidate
+          path: |
+            core-result/bloodborne-linux-arm64.tar.gz
+            core-result/corresponding-source.tar.gz
+            core-result/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Preserve build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BB4Armada-Core-build-log
+          path: core-result/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  rebuild:
+    if: inputs.component == 'both' || inputs.component == 'rebuild'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Fetch public Windows tool source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --single-branch --branch main https://github.com/millee91/BB4Armada-Rebuild.git rebuild
+          git -C rebuild rev-parse HEAD
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build curl tar xz-utils zstd python3 git build-essential pkg-config unzip zip ca-certificates file
+      - name: Compile Windows tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/rebuild-result"
+          cd rebuild
+          export BB_JOBS=3
+          bash package-windows.sh 2>&1 | tee "$GITHUB_WORKSPACE/rebuild-result/build.log"
+      - name: Inspect archive and retain exact source and dependency metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rebuild
+          result="$GITHUB_WORKSPACE/rebuild-result"
+          archive=out/dist/BB4Armada-Rebuild-windows-x86_64.zip
+          unzip -tq "$archive"
+          file out/dist/BB4Armada-Rebuild-windows-x86_64/bb-recomp.exe | grep -E 'PE32\+.*x86-64'
+          python3 - "$archive" <<'PY'
+          import pathlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for item in z.infolist():
+                  p = pathlib.PurePosixPath(item.filename)
+                  if p.is_absolute() or ".." in p.parts or "\\" in item.filename:
+                      raise SystemExit("Unsafe ZIP entry")
+                  if p.name.lower() in {"eboot.bin", "libbbaot.so", "license.info", "ps4-pkg-tool.exe"} or p.suffix.lower() in {".pkg", ".self", ".sprx", ".key", ".iso"}:
+                      raise SystemExit("Unexpected restricted file in tool archive")
+              if not any(pathlib.PurePosixPath(i.filename).name == "orbis.exe" for i in z.infolist()):
+                  raise SystemExit("Missing Orbis CLI")
+          PY
+          cp "$archive" "$result/"
+          git rev-parse HEAD > "$result/source-commit.txt"
+          git archive --format=tar.gz --prefix=BB4Armada-Rebuild/ -o "$result/BB4Armada-Rebuild-source.tar.gz" HEAD
+          # Capture the dependency source trees used by this build, excluding compiled outputs.
+          fex=$(sed -n 's/^FEX_SOURCE_DIR:PATH=//p' out/recomp-win/CMakeCache.txt)
+          if [[ ! -f $fex/LICENSE ]]; then fex=$(sed -n 's/^FEX_GIT_DIR:PATH=//p' out/recomp-win/CMakeCache.txt); fi
+          if [[ ! -f $fex/LICENSE ]]; then fex="$PWD/out/recomp-fex"; fi
+          test -f "$fex/LICENSE"
+          tar --exclude=.git --exclude=build --exclude=out -czf "$result/FEX-source.tar.gz" -C "$(dirname "$fex")" "$(basename "$fex")"
+          tar -czf "$result/dependency-sources.tar.gz" -C .local-deps \
+            llvm/src deps/src1 sdl/src imgui mimalloc
+          cd "$result"
+          sha256sum *.zip *.tar.gz source-commit.txt > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Upload Windows test build and source
+        uses: actions/upload-artifact@v4
+        with:
+          name: BB4Armada-Rebuild-candidate
+          path: |
+            rebuild-result/*.zip
+            rebuild-result/*.tar.gz
+            rebuild-result/source-commit.txt
+            rebuild-result/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Preserve build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BB4Armada-Rebuild-build-log
+          path: |
+            rebuild-result/build.log
+            rebuild/out/llvm-mingw-build.log
+            rebuild/out/recomp-win-cfg.log
+          if-no-files-found: ignore
+          retention-days: 7

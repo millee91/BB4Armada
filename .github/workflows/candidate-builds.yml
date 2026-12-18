@@ -30,9 +30,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --quiet https://github.com/millee91/BB4Armada.git audit-main
-          git clone --quiet https://github.com/millee91/BB4Armada-Core.git audit-core
-          git clone --quiet https://github.com/millee91/BB4Armada-Rebuild.git audit-rebuild
+          clone_audit() {
+            local url="$1" dest="$2" attempt
+            for attempt in 1 2 3 4 5; do
+              if git -c http.version=HTTP/1.1 clone --quiet "$url" "$dest"; then return 0; fi
+              rm -rf -- "$dest"
+              if [ "$attempt" -eq 5 ]; then return 1; fi
+              echo "Audit source fetch failed (attempt $attempt/5); retrying"
+              sleep "$((attempt * 15))"
+            done
+          }
+          clone_audit https://github.com/millee91/BB4Armada.git audit-main
+          clone_audit https://github.com/millee91/BB4Armada-Core.git audit-core
+          clone_audit https://github.com/millee91/BB4Armada-Rebuild.git audit-rebuild
           python3 audit-main/scripts/publication-audit.py audit-main audit-core audit-rebuild
   core:
     if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[rebuild-only]')) || inputs.component == 'both' || inputs.component == 'core'

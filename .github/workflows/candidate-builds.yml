@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --quiet --single-branch --branch master https://github.com/millee91/BB4Armada-Core.git core
-          git -C core checkout --quiet --detach 0873c3aa4e07060923286329c8bda9ab5768a1b1
+          git -C core checkout --quiet --detach bdde1063d533509161d62abc05f3e787e5efcffd
           git -C core rev-parse HEAD
       - name: Compile candidate runtime tooling
         shell: bash

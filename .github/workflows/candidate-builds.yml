@@ -111,6 +111,7 @@ jobs:
         with:
           path: core-source-cache
           key: core-source-v1-${{ hashFiles('core/armada/fetch-sources.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      # Rebuild the same pinned runtime with a newer release stamp for the on-device update test.
       - name: Compile candidate runtime tooling
         shell: bash
         run: |

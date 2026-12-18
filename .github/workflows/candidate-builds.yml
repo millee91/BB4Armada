@@ -84,7 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --quiet --single-branch --branch main https://github.com/millee91/BB4Armada-Rebuild.git rebuild
-          git -C rebuild checkout --quiet --detach 888b0ec1b92c8bbbbeb6cd95b1814b3edadfc584
+          git -C rebuild checkout --quiet --detach a5da6416186c4662cf1a7dbd414222c4b96af1d8
           git -C rebuild rev-parse HEAD
       - name: Install build dependencies
         run: |

@@ -1,0 +1,53 @@
+name: Public source publication audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect public source snapshots (no builds)
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          git clone --quiet --depth 1 --branch main https://github.com/millee91/BB4Armada.git "$work/main"
+          git clone --quiet --depth 1 --branch armada-migration https://github.com/millee91/BB4Armada-Core.git "$work/core"
+          git clone --quiet --depth 1 --branch armada-migration https://github.com/millee91/BB4Armada-Rebuild.git "$work/rebuild"
+          python3 - "$work/main" "$work/core" "$work/rebuild" <<'PY'
+          import pathlib, re, subprocess, sys
+          blocked_suffixes = {".pkg", ".self", ".sprx", ".key", ".pfx", ".p12", ".iso"}
+          blocked_names = {"eboot.bin", "libbbaot.so", "license.info", ".env"}
+          credential = re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----)")
+          findings = []
+          for arg in sys.argv[1:]:
+              root = pathlib.Path(arg)
+              paths = subprocess.check_output(["git", "-C", arg, "ls-files", "-z"]).split(b"\0")
+              for raw in filter(None, paths):
+                  rel = pathlib.Path(raw.decode("utf-8", "surrogateescape"))
+                  path = root / rel
+                  if rel.suffix.lower() in blocked_suffixes or rel.name.lower() in blocked_names:
+                      findings.append(f"{root.name}/{rel}: restricted filename; review required")
+                  if path.is_symlink() or not path.is_file():
+                      continue
+                  # Stream data rather than executing any code from the candidate repos.
+                  with path.open("rb") as stream:
+                      tail = b""
+                      while chunk := stream.read(1024 * 1024):
+                          block = tail + chunk
+                          if credential.search(block):
+                              findings.append(f"{root.name}/{rel}: possible credential; review required")
+                              break
+                          tail = block[-256:]
+              print(f"Inspected {root.name} at " + subprocess.check_output(["git", "-C", arg, "rev-parse", "HEAD"], text=True).strip())
+          if findings:
+              print("\n".join(findings))
+              sys.exit(1)
+          print("No matching filenames or credential patterns in checked-out snapshots.")
+          print("This is not a full history, provenance or license audit.")
+          PY

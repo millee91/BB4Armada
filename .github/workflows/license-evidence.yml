@@ -8,6 +8,7 @@ on:
       - 'scripts/audit-orbis-licenses.py'
 permissions:
   contents: read
+  actions: read
 jobs:
   orbis:
     runs-on: ubuntu-latest
@@ -28,4 +29,42 @@ jobs:
         with:
           name: orbis-windows-license-evidence
           path: license-evidence/
+          if-no-files-found: error
+
+  core-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch already compiled Core test artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: BB4Armada-Core-candidate
+          run-id: 50261162069
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Inspect archive contents and actual ELF dependencies
+        run: |
+          set -euo pipefail
+          mkdir extracted evidence
+          cd candidate
+          sha256sum -c SHA256SUMS
+          tar -tzf bloodborne-linux-arm64.tar.gz > ../evidence/runtime-files.txt
+          tar -tzf corresponding-source.tar.gz > ../evidence/source-files.txt
+          tar -xzf bloodborne-linux-arm64.tar.gz -C ../extracted
+          cd ..
+          d=extracted/bloodborne-linux-arm64
+          cp -a "$d/licenses" evidence/runtime-licenses
+          find "$d" -type f | while IFS= read -r f; do
+            if readelf -h "$f" >/dev/null 2>&1; then
+              printf '\n%s\n' "${f#"$d/"}"
+              readelf -d "$f" | grep NEEDED || true
+            fi
+          done > evidence/elf-dependencies.txt
+          grep -Ei '(^|/)(license|licence|copying|notice|copyright|authors)[^/]*$' evidence/source-files.txt > evidence/source-license-paths.txt
+          cat evidence/runtime-files.txt evidence/elf-dependencies.txt evidence/runtime-licenses/rpm-components.txt
+          echo "Source license candidate files: $(wc -l < evidence/source-license-paths.txt)"
+          cat evidence/source-license-paths.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-candidate-license-evidence
+          path: evidence/
           if-no-files-found: error

@@ -21,8 +21,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Review cloned public source histories
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet https://github.com/millee91/BB4Armada.git audit-main
+          git clone --quiet https://github.com/millee91/BB4Armada-Core.git audit-core
+          git clone --quiet https://github.com/millee91/BB4Armada-Rebuild.git audit-rebuild
+          python3 audit-main/scripts/publication-audit.py audit-main audit-core audit-rebuild
   core:
     if: inputs.component == 'both' || inputs.component == 'core'
+    needs: audit
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
     steps:
@@ -60,6 +72,7 @@ jobs:
 
   rebuild:
     if: inputs.component == 'both' || inputs.component == 'rebuild'
+    needs: audit
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:

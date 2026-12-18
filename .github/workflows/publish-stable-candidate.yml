@@ -45,7 +45,7 @@ jobs:
           cp release/rebuild/FEX-source.tar.gz release/
           cp release/rebuild/dependency-sources.tar.gz release/
           cp release/rebuild/Rebuild-SHA256SUMS.txt release/
-          cp release/rebuild/Rebuild-source-commit.txt release/
+          cp release/rebuild/source-commit.txt release/
           (cd release && find . -maxdepth 1 -type f ! -name '*SUMS*' -print0 | sort -z | xargs -0 sha256sum > RELEASE-SHA256SUMS.txt)
           cat > release-notes.md <<'NOTES'
           BB4Armada stable release with the online server selector exposed directly in the in-game settings.

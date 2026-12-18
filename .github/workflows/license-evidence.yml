@@ -63,6 +63,27 @@ jobs:
           cat evidence/runtime-files.txt evidence/elf-dependencies.txt evidence/runtime-licenses/rpm-components.txt
           echo "Source license candidate files: $(wc -l < evidence/source-license-paths.txt)"
           cat evidence/source-license-paths.txt
+          mkdir source-notices
+          grep -Ei '(^|/)(license|licence|copying|notice|copyright|authors)[^/]*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-candidate-license-evidence
+          path: evidence/
+          if-no-files-found: error
+ evidence/source-files.txt | grep -Eiv '\.(exe|asm|bin|so|dll)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-candidate-license-evidence
+          path: evidence/
+          if-no-files-found: error
+ > evidence/text-notice-paths.txt
+          tar -xzf candidate/corresponding-source.tar.gz -C source-notices -T evidence/text-notice-paths.txt
+          # Review key license declarations at the exact built revision.
+          for f in source-notices/src/Bloodborne-Android/{third_party/LibAtrac9/LICENSE,gpu/third_party/sirit/LICENSE.txt,gpu/third_party/fsr-vulkan/LICENSE.txt,gpu/third_party/fonts/LICENSE-DejaVu.txt,gpu/third_party/fsr-vulkan/NOTICE.md}; do
+            printf '\n-- %s --\n' "$f"
+            head -35 "$f"
+          done
+          mv source-notices evidence/
       - uses: actions/upload-artifact@v4
         with:
           name: core-candidate-license-evidence

@@ -58,12 +58,30 @@ Scope: the Linux ARM64 Core and Windows x86_64 Rebuild candidate distributions, 
 - [Orbis 0.6.0 workspace manifest](https://github.com/Antti/orbis/blob/v0.6.0/Cargo.toml), [Windows packaging](https://github.com/Antti/orbis/blob/v0.6.0/scripts/release/package-windows.py) (includes the upstream root licenses, not a complete transitive notice bundle). [Exact CLI release dependency inventory workflow](https://github.com/millee91/BB4Armada/actions/workflows/license-evidence.yml).
 - [GNU GPLv3](https://www.gnu.org/licenses/gpl-3.0.html), [Apache/GPL compatibility](https://www.apache.org/licenses/GPL-compatibility.html), [Apache license](https://www.apache.org/licenses/LICENSE-2.0), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
+## Actual candidate findings
+
+The [Core candidate audit](https://github.com/millee91/BB4Armada/actions/runs/50264338253) verified archive checksums, enumerated its files and read ELF dynamic dependencies. The six copied Fedora RPM libraries all supplied original license files:
+
+| Package | Exact version-release | RPM-declared license |
+|---|---|---|
+| zycore-c | 1.5.2-5.20250928gitba34692.fc44 | MIT |
+| zydis | 5.0.0-3.20250928git5091440.fc44 | MIT |
+| fmt | 11.2.0-4.fc44 | MIT |
+| miniupnpc | 2.3.3-4.fc44 | LicenseRef-Callaway-BSD (inspect supplied text) |
+| miniz | 3.1.1-1.fc44 | MIT AND Unlicense |
+| protobuf | 3.19.6-20.fc44 | BSD-3-Clause |
+
+The built archive has no bundled FFmpeg, OpenSSL, Vulkan loader, SDL3, glibc or GCC runtime libraries, although ELF links reference host copies. The generated source archive contained 38 license-name candidates (including two unrelated test fixture filenames). The revised license collector excludes executable/binary fixtures. It has not yet been used for a newly compiled archive.
+
+[Strict Orbis audit](https://github.com/millee91/BB4Armada/actions/runs/50264237716): 118 resolved Windows CLI packages (including build dependencies), 12 distinct declared expressions. No restrictive copyleft or noncommercial license appeared in this graph. Most packages are MIT/Apache-2.0 alternatives; others are BSD-2/3-Clause, Zlib, 0BSD, Unlicense, Apache-2.0 with LLVM exception, and unicode-ident also requires Unicode-3.0. All 118 now have at least one original notice file. Initially number_prefix 0.4.0 was missing a standalone notice in its crate; the original MIT notice is preserved from [v0.4.0 LICENCE](https://github.com/ogham/rust-number-prefix/blob/v0.4.0/LICENCE). Legacy slash expressions are treated as the historical dual-license declarations, not as a new license. This is a declared-license and notice review, not a byte-for-byte reconstruction of the prebuilt binary.
+
 ## Release checklist — not yet signed off
 
 - [x] Identify major direct dependencies and license families from source/packaging.
 - [x] Extend Core and Rebuild packaging to capture original source-tree notices and inventory.
 - [x] Add an independent, pinned Orbis Windows-target Cargo license evidence job; include the inventory in future Rebuild packages.
-- [ ] Review exact Orbis dependency inventory and missing/ambiguous notices (including Rust standard library/toolchain notices and build-produced code).
+- [x] Review all 118 locked Windows CLI Cargo package license expressions; missing number_prefix 0.4.0 MIT notice restored from original tagged source. The second strict audit passed.
+- [ ] Verify Orbis original executable's Rust standard library/toolchain notices and any build-produced code separately from Cargo's package graph.
 - [ ] Complete pinned source/submodule and per-file license review, especially Core vendored code, embedded font and shaders, and FEX/NDK/mingw runtime.
 - [ ] Review actual Core and Rebuild archive manifests and static/dynamic build link inputs against these inventories; check that no unreviewed content or model files are packaged.
 - [ ] Confirm corresponding source completeness including all linked dependency source, precise revisions, patch/build scripts and availability; make any missing source available.

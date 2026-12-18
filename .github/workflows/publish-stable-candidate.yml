@@ -1,6 +1,8 @@
 name: Publish stable BB4Armada candidate
 
 on:
+  push:
+    branches: [main]
   workflow_run:
     workflows: ["Candidate tooling builds"]
     types: [completed]
@@ -12,15 +14,19 @@ permissions:
 
 jobs:
   publish:
-    if: github.event.workflow_run.id == 50323525192 && github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'push' || (github.event.workflow_run.id == 50323525192 && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Download and verify the completed runtime
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ID: ${{ github.event.workflow_run.id || '50323525192' }}
         run: |
           set -euo pipefail
+          if gh release view bloodborne-armada-20261218-50323525192 --repo millee91/BB4Armada >/dev/null 2>&1; then
+            echo 'Stable release already exists; skipping duplicate publish.'
+            exit 0
+          fi
           mkdir -p release/core release/rebuild
           gh run download "$RUN_ID" --repo millee91/BB4Armada --name BB4Armada-Core-candidate --dir release/core
           (cd release/core && sha256sum -c SHA256SUMS)

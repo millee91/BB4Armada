@@ -70,7 +70,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" release/* \
+          gh release create "$RELEASE_TAG" \
+            release/bloodborne-linux-arm64.tar.gz \
+            release/corresponding-source.tar.gz \
+            release/SHA256SUMS \
+            release/BB4Armada-Rebuild-windows-x86_64.zip \
+            release/BB4Armada-Rebuild-source.tar.gz \
+            release/FEX-source.tar.gz \
+            release/dependency-sources.tar.gz \
+            release/Rebuild-SHA256SUMS.txt \
+            release/Rebuild-source-commit.txt \
+            release/RELEASE-SHA256SUMS.txt \
             --repo millee91/BB4Armada \
             --title "BB4Armada $RELEASE_DATE Stable" \
             --notes-file release-notes.md \

@@ -14,14 +14,16 @@ Scope: the Linux ARM64 Core and Windows x86_64 Rebuild candidate distributions, 
 
 | Component or dependency family | Declared license (verify resolved revision) | Distribution treatment |
 |---|---|---|
-| Upstream Core, shadPS4, sirit renderer/compiler, BBSC and bloodborne_pc-derived code | GPL-2.0-or-later for upstream Core/shadPS4; verify individual vendored files | Compiled source, corresponding source and notices |
+| Upstream Core, shadPS4, BBSC and bloodborne_pc-derived code | GPL-2.0-or-later for upstream Core/shadPS4; verify individual vendored files | Compiled source, corresponding source and notices |
 | THD / bbhost online backend | GPL-3.0-or-later according to upstream | Combined runtime GPLv3-or-later |
 | FEX CPUID-derived code | MIT | Compiled excerpts, original notice |
 | FidelityFX / FSR-Vulkan | MIT according to upstream FSR 3.1 notice | Verify pinned submodule, nested licenses and any FSR4 resources actually built |
 | Qualcomm Snapdragon GSR | BSD-3-Clause per upstream | Embedded shaders, retain copyright |
 | Dear ImGui, half | MIT | Compiled, original notices |
 | DejaVu Sans font | DejaVu/Bitstream Vera terms; inspect actual font notice | Embedded font, preserve full notice |
-| LibAtrac9, gcn/other vendored code | Individual source licenses; not yet verified at resolved revision | Inspect exact source and compiled use |
+| LibAtrac9 | MIT, exact source license verified | Retain original notice |
+| sirit | BSD-3-Clause-style license, exact source notice verified | Retain original notice including placeholders verbatim |
+| gcn/other vendored code | Individual source licenses; not yet verified at resolved revision | Inspect exact source and compiled use |
 | Bloodframe/lsfg-vk | MIT per upstream | Source, original notice |
 | DXVK dxbc, pe-parse, toml11, volk | zlib, MIT, MIT, MIT respectively per project notices | Preserve each nested license |
 | miniz, Zydis, Zycore, fmt, magic_enum, robin-map | MIT or project-specific permissive notices; verify RPM metadata | Compiled or copied, preserve original notices |
@@ -74,6 +76,8 @@ The [Core candidate audit](https://github.com/millee91/BB4Armada/actions/runs/50
 The built archive has no bundled FFmpeg, OpenSSL, Vulkan loader, SDL3, glibc or GCC runtime libraries, although ELF links reference host copies. The generated source archive contained 38 license-name candidates (including two unrelated test fixture filenames). The revised license collector excludes executable/binary fixtures. It has not yet been used for a newly compiled archive.
 
 [Strict Orbis audit](https://github.com/millee91/BB4Armada/actions/runs/50264237716): 118 resolved Windows CLI packages (including build dependencies), 12 distinct declared expressions. No restrictive copyleft or noncommercial license appeared in this graph. Most packages are MIT/Apache-2.0 alternatives; others are BSD-2/3-Clause, Zlib, 0BSD, Unlicense, Apache-2.0 with LLVM exception, and unicode-ident also requires Unicode-3.0. All 118 now have at least one original notice file. Initially number_prefix 0.4.0 was missing a standalone notice in its crate; the original MIT notice is preserved from [v0.4.0 LICENCE](https://github.com/ogham/rust-number-prefix/blob/v0.4.0/LICENCE). Legacy slash expressions are treated as the historical dual-license declarations, not as a new license. This is a declared-license and notice review, not a byte-for-byte reconstruction of the prebuilt binary.
+
+The [second Core evidence job](https://github.com/millee91/BB4Armada/actions/runs/50264681410) extracted the exact source notices and confirmed LibAtrac9 (MIT), sirit (BSD-3-Clause-style), the FSR-Vulkan portability layer (MIT) and the embedded DejaVu font's Bitstream Vera/Arev and public-domain change notices. FSR-Vulkan's exact NOTICE distinguishes MIT FidelityFX SDK source subsets from AMD's proprietary signed DLLs and separately supplied FSR4 model/shader assets; the bundled project states those proprietary assets are excluded. Verify the per-file SDK 2.3 notices and actual asset/build settings before release. The evidence artifact contains the complete extracted notices.
 
 ## Release checklist — not yet signed off
 

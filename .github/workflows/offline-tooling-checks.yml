@@ -1,0 +1,27 @@
+name: Offline tooling checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  updater:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch public Core migration source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --single-branch --branch armada-migration https://github.com/millee91/BB4Armada-Core.git core
+      - name: Verify the offline updater and helper syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd core/armada
+          python3 test-updater.py -v
+          python3 -m py_compile updater.py thd.py
+          for script in vela-profile.sh play-vela.sh play-thd.sh; do
+            bash -n "$script"
+          done

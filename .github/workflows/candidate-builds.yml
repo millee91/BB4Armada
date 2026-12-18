@@ -43,6 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --quiet --single-branch --branch master https://github.com/millee91/BB4Armada-Core.git core
+          git -C core checkout --quiet --detach 99d1c75c4a4391e65955890ed11b1d7a1313de88
           git -C core rev-parse HEAD
       - name: Compile candidate runtime tooling
         shell: bash
@@ -81,6 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --quiet --single-branch --branch main https://github.com/millee91/BB4Armada-Rebuild.git rebuild
+          git -C rebuild checkout --quiet --detach 88d2d1e2ba70366f8a79d1b3bd084af965ac0ca6
           git -C rebuild rev-parse HEAD
       - name: Install build dependencies
         run: |

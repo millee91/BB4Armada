@@ -13,7 +13,7 @@ The release includes the Linux ARM64 runtime and the Windows AOT Rebuild tool, a
 
 ## Online play
 
-The in-game online menu lets you select **The Hunter's Dream** or **SuperMedo**, sign in to the selected service, and switch between online and offline play. The selected server and online preference are stored locally. The Hunter's Dream uses Discord account linking; SuperMedo supports its own sign-in options.
+BB4Armada supports online play through **The Hunter's Dream**, which uses Discord account linking. You can switch between online and offline play.
 
 ## In-app updates
 

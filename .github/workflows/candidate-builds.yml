@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/candidate-builds.yml
+  schedule:
+    - cron: '17 */6 * * *'
   workflow_dispatch:
     inputs:
       component:
@@ -17,6 +19,9 @@ on:
         default: both
         required: true
 
+env:
+  CORE_SHA: b1ca7633ee43edd48782a58b04822c7ec2f0de54
+
 permissions:
   contents: read
 
@@ -25,7 +30,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.resolve.outputs.build }}
+      publish: ${{ steps.resolve.outputs.publish }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve official upstream release
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTO_UPSTREAM: ${{ github.event_name == 'schedule' || contains(github.event.head_commit.message || '', '[upstream auto]') }}
+        run: python3 scripts/resolve-upstream.py
+
   audit:
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Restore public history cache
@@ -74,8 +99,11 @@ jobs:
             audit-rebuild
           key: public-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
   core:
-    if: (github.event_name == 'push' && !contains(github.event.head_commit.message, 'Fix publish command')) || inputs.component == 'both' || inputs.component == 'core'
-    needs: audit
+    if: needs.resolve.outputs.build == 'true' && (needs.resolve.outputs.publish == 'true' || (github.event_name == 'push' && !contains(github.event.head_commit.message, 'Fix publish command')) || inputs.component == 'both' || inputs.component == 'core')
+    needs: [resolve, audit]
+    env:
+      BB_UPSTREAM_SHA: ${{ needs.resolve.outputs.sha }}
+      BB_UPSTREAM_TAG: ${{ needs.resolve.outputs.tag }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
     steps:
@@ -83,7 +111,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pin=3cd216b1c31a0b14acb888643ec80072710898b5
+          pin="$CORE_SHA"
           git init --quiet core
           git -C core remote add origin https://github.com/millee91/BB4Armada-Core.git
           for attempt in 1 2 3 4 5; do
@@ -101,9 +129,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: core-source-cache
-          key: core-source-v1-${{ hashFiles('core/armada/fetch-sources.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: core-source-v2-${{ hashFiles('core/armada/fetch-sources.sh') }}-${{ needs.resolve.outputs.sha || 'baseline' }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            core-source-v1-${{ hashFiles('core/armada/fetch-sources.sh') }}-
+            core-source-v2-${{ hashFiles('core/armada/fetch-sources.sh') }}-${{ needs.resolve.outputs.sha || 'baseline' }}-
       - name: Prepare pinned sources on the runner
         run: bash core/armada/fetch-sources.sh "$GITHUB_WORKSPACE/core-source-cache"
       - name: Save immutable source cache
@@ -111,7 +139,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: core-source-cache
-          key: core-source-v1-${{ hashFiles('core/armada/fetch-sources.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: core-source-v2-${{ hashFiles('core/armada/fetch-sources.sh') }}-${{ needs.resolve.outputs.sha || 'baseline' }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Compile candidate runtime tooling
         shell: bash
         run: |
@@ -138,33 +166,75 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  verify:
+    needs: [resolve, core]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: millee91/BB4Armada-Core
+          ref: ${{ env.CORE_SHA }}
+          path: core
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BB4Armada-Core-candidate
+          path: core-result
+      - name: Verify the shipped archive in a clean ARM64 image
+        shell: bash
+        env:
+          UPSTREAM_SHA: ${{ needs.resolve.outputs.sha }}
+          UPSTREAM_TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          (cd core-result && sha256sum --strict -c SHA256SUMS)
+          python3 core/armada/verify-runtime.py extract core-result/bloodborne-linux-arm64.tar.gz stage
+          image=$(sed -n 's/^image=//p' core/armada/ci-build.sh)
+          [[ "$image" =~ ^ghcr\.io/armada-os/armada@sha256:[a-f0-9]{64}$ ]]
+          if ! command -v podman >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends podman
+          fi
+          sudo podman pull --arch arm64 "docker://$image"
+          sudo podman run --rm --pull=never --arch arm64 --network none \
+            --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            -v "$PWD/stage/bloodborne-linux-arm64:/runtime:ro" \
+            -v "$PWD/core/armada/verify-runtime.py:/gate.py:ro" \
+            --entrypoint /usr/bin/python3 "$image" /gate.py check /runtime "$image" \
+            --tag "$UPSTREAM_TAG" --sha "$UPSTREAM_SHA"
+
   publish:
-    if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[test only]')
-    needs: core
+    if: needs.resolve.outputs.publish == 'true' && needs.verify.result == 'success'
+    needs: [resolve, core, verify]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download ARM64 candidate
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: BB4Armada-Core-candidate
           path: core-result
-      - name: Publish test prerelease
+      - name: Publish verified upstream prerelease
         env:
           GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ needs.resolve.outputs.sha }}
+          UPSTREAM_TAG: ${{ needs.resolve.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
+          [[ "$UPSTREAM_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$UPSTREAM_TAG" =~ ^android-[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          (cd core-result && sha256sum --strict -c SHA256SUMS)
           tag="$(tar -xOzf core-result/bloodborne-linux-arm64.tar.gz bloodborne-linux-arm64/release-tag.txt | tr -d '\r\n')"
           [[ "$tag" =~ ^bloodborne-armada-[0-9]{8}-[0-9]+(-a[0-9]+)?$ ]]
+          notes=$(printf 'Automated ARM64 build from %s. Locked RP6 environment and clean archive dependency checks passed. Device gameplay remains unverified.\n\n<!-- bb-upstream-sha:%s -->\n' "$UPSTREAM_TAG" "$UPSTREAM_SHA")
           gh release create --repo millee91/BB4Armada "$tag" \
-            core-result/bloodborne-linux-arm64.tar.gz \
-            core-result/SHA256SUMS \
-            core-result/corresponding-source.tar.gz \
-            --prerelease \
-            --title "BB4Armada test candidate $tag" \
-            --notes "Automated ARM64 candidate built from the public BB4Armada-Core source. This is a prerelease for device testing."
+            core-result/bloodborne-linux-arm64.tar.gz core-result/SHA256SUMS \
+            core-result/corresponding-source.tar.gz --prerelease \
+            --title "BB4Armada $UPSTREAM_TAG" --notes "$notes"
+
 
   rebuild:
     if: inputs.component == 'both' || inputs.component == 'rebuild'

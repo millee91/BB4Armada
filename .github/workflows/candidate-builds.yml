@@ -20,7 +20,7 @@ on:
         required: true
 
 env:
-  CORE_SHA: 7c149e7def14f1b092c054deb5c34261cd3f6890
+  CORE_SHA: 8e3b52e07dacaf7b129ffa5e1f4a8ec2c9d20b61
 
 permissions:
   contents: read
@@ -45,7 +45,8 @@ jobs:
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-          AUTO_UPSTREAM: ${{ github.event_name == 'schedule' || contains(github.event.head_commit.message || '', '[upstream auto]') }}
+          AUTO_UPSTREAM: ${{ github.event_name == 'schedule' || contains(github.event.head_commit.message || '', '[upstream auto]') || (github.event_name == 'push' && contains(github.event.head_commit.message || '', '[armada release]')) }}
+          FORCE_ARMADA_RELEASE: ${{ github.event_name == 'push' && contains(github.event.head_commit.message || '', '[armada release]') }}
         run: python3 scripts/resolve-upstream.py
 
   audit:

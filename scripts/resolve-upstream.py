@@ -37,6 +37,9 @@ def main():
         published = api(f"repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100", True)
         exists = any(not r.get("draft") and marker in (r.get("body") or "")
                      for page in published for r in page)
+        # An explicitly requested Armada-only release can reuse the same upstream revision.
+        if os.environ.get("FORCE_ARMADA_RELEASE") == "true":
+            exists = False
         result = {"build": "false" if exists else "true",
                   "publish": "false" if exists else "true", "tag": tag, "sha": sha}
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:

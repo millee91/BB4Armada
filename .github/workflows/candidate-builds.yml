@@ -83,7 +83,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pin=3b8ead67dfe92e054eb36f89a725864c5d0b20a1
+          pin=3cd216b1c31a0b14acb888643ec80072710898b5
           git init --quiet core
           git -C core remote add origin https://github.com/millee91/BB4Armada-Core.git
           for attempt in 1 2 3 4 5; do

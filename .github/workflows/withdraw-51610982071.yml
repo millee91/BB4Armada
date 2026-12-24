@@ -1,0 +1,21 @@
+name: Withdraw broken release 51610982071
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/withdraw-51610982071.yml
+permissions:
+  contents: write
+jobs:
+  withdraw:
+    if: github.repository == 'millee91/BB4Armada' && github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete only the broken release, preserving its git tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/millee91/BB4Armada/releases/496280040 --jq .tag_name)
+          test "$tag" = "bloodborne-armada-20261224-51610982071"
+          gh api --method DELETE repos/millee91/BB4Armada/releases/496280040

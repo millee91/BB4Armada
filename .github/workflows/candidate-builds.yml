@@ -268,6 +268,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/rebuild-result"
+          mkdir -p "$RUNNER_TEMP/retry-bin"
+          cat > "$RUNNER_TEMP/retry-bin/curl" <<'EOF'
+          #!/usr/bin/env bash
+          exec /usr/bin/curl --retry 6 --retry-all-errors --retry-delay 2 --connect-timeout 20 "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/retry-bin/curl"
+          export PATH="$RUNNER_TEMP/retry-bin:$PATH"
           cd rebuild
           export BB_JOBS=3
           bash package-windows.sh 2>&1 | tee "$GITHUB_WORKSPACE/rebuild-result/build.log"

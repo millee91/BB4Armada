@@ -100,7 +100,7 @@ jobs:
             audit-rebuild
           key: public-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
   core:
-    if: needs.resolve.outputs.build == 'true' && (needs.resolve.outputs.publish == 'true' || (github.event_name == 'push' && !contains(github.event.head_commit.message, 'Fix publish command')) || inputs.component == 'both' || inputs.component == 'core')
+    if: needs.resolve.outputs.build == 'true' && !contains(github.event.head_commit.message || '', '[attach rebuild]') && (needs.resolve.outputs.publish == 'true' || (github.event_name == 'push' && !contains(github.event.head_commit.message, 'Fix publish command')) || inputs.component == 'both' || inputs.component == 'core')
     needs: [resolve, audit]
     env:
       BB_UPSTREAM_SHA: ${{ needs.resolve.outputs.sha }}
@@ -208,7 +208,7 @@ jobs:
 
   publish:
     if: needs.resolve.outputs.publish == 'true' && needs.verify.result == 'success'
-    needs: [resolve, core, verify]
+    needs: [resolve, core, verify, rebuild]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -217,6 +217,10 @@ jobs:
         with:
           name: BB4Armada-Core-candidate
           path: core-result
+      - uses: actions/download-artifact@v4
+        with:
+          name: BB4Armada-Rebuild-candidate
+          path: rebuild-result
       - name: Publish verified upstream prerelease
         env:
           GH_TOKEN: ${{ github.token }}
@@ -228,18 +232,23 @@ jobs:
           [[ "$UPSTREAM_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$UPSTREAM_TAG" =~ ^android-[0-9]+\.[0-9]+\.[0-9]+$ ]]
           (cd core-result && sha256sum --strict -c SHA256SUMS)
+          (cd rebuild-result && sha256sum --strict -c SHA256SUMS)
+          test -s rebuild-result/BB4Armada-Rebuild-windows-x86_64.zip
+          cp rebuild-result/SHA256SUMS rebuild-result/REBUILD-SHA256SUMS
           tag="$(tar -xOzf core-result/bloodborne-linux-arm64.tar.gz bloodborne-linux-arm64/release-tag.txt | tr -d '\r\n')"
           [[ "$tag" =~ ^bloodborne-armada-[0-9]{8}-[0-9]+(-a[0-9]+)?$ ]]
           notes=$(printf 'Automated ARM64 build from %s. Locked RP6 environment and clean archive dependency checks passed. Device gameplay remains unverified.\n\n<!-- bb-upstream-sha:%s -->\n' "$UPSTREAM_TAG" "$UPSTREAM_SHA")
           gh release create --repo millee91/BB4Armada "$tag" \
             core-result/bloodborne-linux-arm64.tar.gz core-result/SHA256SUMS \
-            core-result/corresponding-source.tar.gz --prerelease \
+            core-result/corresponding-source.tar.gz \
+            rebuild-result/BB4Armada-Rebuild-windows-x86_64.zip rebuild-result/*.tar.gz \
+            rebuild-result/source-commit.txt rebuild-result/REBUILD-SHA256SUMS --prerelease \
             --title "BB4Armada $UPSTREAM_TAG" --notes "$notes"
 
 
   rebuild:
-    if: inputs.component == 'both' || inputs.component == 'rebuild'
-    needs: audit
+    if: needs.resolve.outputs.publish == 'true' || contains(github.event.head_commit.message || '', '[attach rebuild]') || inputs.component == 'both' || inputs.component == 'rebuild'
+    needs: [resolve, audit]
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -320,3 +329,29 @@ jobs:
             rebuild/out/recomp-win-cfg.log
           if-no-files-found: ignore
           retention-days: 7
+
+  attach-rebuild:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message || '', '[attach rebuild]')
+    needs: rebuild
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BB4Armada-Rebuild-candidate
+          path: rebuild-result
+      - name: Attach verified Windows tool to the stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: bloodborne-armada-20261225-51787738159
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view --json tagName --jq .tagName)" = "$TAG"
+          cd rebuild-result
+          sha256sum --strict -c SHA256SUMS
+          test -s BB4Armada-Rebuild-windows-x86_64.zip
+          cp SHA256SUMS REBUILD-SHA256SUMS
+          gh release upload "$TAG" BB4Armada-Rebuild-windows-x86_64.zip ./*.tar.gz source-commit.txt REBUILD-SHA256SUMS

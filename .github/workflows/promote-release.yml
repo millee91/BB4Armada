@@ -30,4 +30,17 @@ jobs:
           test "$(gh run view "$run_id" --json conclusion --jq .conclusion)" = success
           gh release view "$TAG" --json isDraft,assets | python3 -c 'import json,sys; r=json.load(sys.stdin); assert not r["isDraft"]; names={a["name"] for a in r["assets"]}; assert {"bloodborne-linux-arm64.tar.gz","SHA256SUMS","corresponding-source.tar.gz"} <= names'
           gh release edit "$TAG" --prerelease=false --latest
+          if [[ "$TAG" == "bloodborne-armada-20261225-51787738159" ]]; then
+            notes=$(cat <<'EOF'
+          BB4Armada is a native ARM64 runtime for ArmadaOS and Linux handhelds, including the RP6.
+
+          This release brings persistent 30/60 FPS selection, Vela integration, and the removal of the unstable Lowest model-detail option. Existing Lowest settings fall back to Lower.
+
+          The runtime is based on Bloodborne Android 2.5.2. The ARM64 build, RP6 library ABI checks, and clean archive dependency checks passed.
+
+          <!-- bb-upstream-sha:4bbeb78a09cc593f3c364bed01c7cc0b733e5af8 -->
+          EOF
+          )
+            gh release edit "$TAG" --title "BB4Armada – Native ARM64 for ArmadaOS" --notes "$notes" --prerelease=false --latest
+          fi
           gh release view "$TAG" --json tagName,isPrerelease,url

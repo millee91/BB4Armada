@@ -1,0 +1,33 @@
+name: Promote verified release
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/promote-release.yml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Verified BB4Armada release tag
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote verified release to Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || 'bloodborne-armada-20261225-51787738159' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^bloodborne-armada-[0-9]{8}-([0-9]+)(-a[0-9]+)?$ ]]
+          run_id="${BASH_REMATCH[1]}"
+          test "$(gh run view "$run_id" --json conclusion --jq .conclusion)" = success
+          gh release view "$TAG" --json isDraft,assets | python3 -c 'import json,sys; r=json.load(sys.stdin); assert not r["isDraft"]; names={a["name"] for a in r["assets"]}; assert {"bloodborne-linux-arm64.tar.gz","SHA256SUMS","corresponding-source.tar.gz"} <= names'
+          gh release edit "$TAG" --prerelease=false --latest
+          gh release view "$TAG" --json tagName,isPrerelease,url

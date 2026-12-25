@@ -21,7 +21,7 @@ When launched normally, BB4Armada checks the public GitHub releases for a newer 
 
 ## RP6 performance and Vela
 
-The Rebuild tool includes the **RP6 Optimized (O2)** AOT compiler profile. Core also provides an optional RP6 performance profile that uses 960×540 rendering and output, a 30 FPS target, live resolution, and a reduced graphics workload. It sets model LOD to 2 and disables chromatic aberration, depth of field, motion blur, SSAO, game anti-aliasing, dynamic shadows and screen-space reflections. The profile uses a separate settings file so the normal settings are preserved.
+The Rebuild tool includes the **RP6 Optimized (O2)** AOT compiler profile. Core also provides an optional RP6 performance profile that uses 960×540 rendering and output, a 30 FPS target, live resolution, and a reduced graphics workload. It sets model detail to Lower (1) and disables chromatic aberration, depth of field, motion blur, SSAO, game anti-aliasing, dynamic shadows and screen-space reflections. The profile uses a separate settings file so the normal settings are preserved.
 
 The **Vela** launch profile requests a 960×540 scene and output and disables the game's internal upscaler so external Vela can handle upscaling and frame generation. Launch with `--vela` when using the Vela setup in Steam.
 

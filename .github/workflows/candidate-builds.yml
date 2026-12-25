@@ -20,7 +20,7 @@ on:
         required: true
 
 env:
-  CORE_SHA: 11178010c9b5897b24bba86e7a73feae5d9f3deb
+  CORE_SHA: 69bcb7a64b174016b0301bea231df513a1473d61
 
 permissions:
   contents: read

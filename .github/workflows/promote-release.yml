@@ -21,7 +21,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag || 'bloodborne-armada-20261225-51787738159' }}
+          TAG: ${{ inputs.tag || 'bloodborne-armada-20261227-52160340331' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -30,11 +30,13 @@ jobs:
           test "$(gh run view "$run_id" --json conclusion --jq .conclusion)" = success
           gh release view "$TAG" --json isDraft,assets | python3 -c 'import json,sys; r=json.load(sys.stdin); assert not r["isDraft"]; names={a["name"] for a in r["assets"]}; assert {"bloodborne-linux-arm64.tar.gz","SHA256SUMS","corresponding-source.tar.gz"} <= names'
           gh release edit "$TAG" --prerelease=false --latest
-          if [[ "$TAG" == "bloodborne-armada-20261225-51787738159" ]]; then
+          if [[ "$TAG" == "bloodborne-armada-20261227-52160340331" ]]; then
             notes=$(cat <<'EOF'
           BB4Armada is a native ARM64 runtime for ArmadaOS and Linux handhelds, including the RP6.
 
-          This release brings persistent 30/60 FPS selection, Vela integration, and the removal of the unstable Lowest model-detail option. Existing Lowest settings fall back to Lower.
+          This release adds SuperMedo alongside The Hunter's Dream. Both community servers can be freely selected in the in-game online settings. SuperMedo sign-in and in-game messages have been tested on RP6; co-op and PvP have not yet been verified. After Discord sign-in, close the browser manually if it remains open.
+
+          Persistent 30/60 FPS selection, Vela integration and RP6 performance profiles remain included. The Windows AOT Rebuild tool is also included.
 
           The runtime is based on Bloodborne Android 2.5.2. The ARM64 build, RP6 library ABI checks, and clean archive dependency checks passed.
 

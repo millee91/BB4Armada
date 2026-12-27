@@ -32,13 +32,13 @@ jobs:
           gh release edit "$TAG" --prerelease=false --latest
           if [[ "$TAG" == "bloodborne-armada-20261227-52160340331" ]]; then
             notes=$(cat <<'EOF'
-          BB4Armada is a native ARM64 runtime for ArmadaOS and Linux handhelds, including the RP6.
+          BB4Armada is a native ARM64 runtime for ArmadaOS and Linux handhelds, including the Retroid Pocket 6. All BB4Armada on-device testing has been performed on the 12 GB RAM model running ArmadaOS (Snapdragon 8 Gen 2 / Adreno 740).
 
-          This release adds SuperMedo alongside The Hunter's Dream. Both community servers can be freely selected in the in-game online settings. SuperMedo sign-in and in-game messages have been tested on RP6. After Discord sign-in, close the browser manually if it remains open.
+          This release adds SuperMedo alongside The Hunter's Dream. Both community servers can be freely selected in the in-game online settings. SuperMedo sign-in and in-game messages have been tested on the Retroid Pocket 6. After Discord sign-in, close the browser manually if it remains open.
 
-          Persistent 30/60 FPS selection, Vela integration and RP6 performance profiles remain included. The Windows AOT Rebuild tool is also included.
+          Persistent 30/60 FPS selection, Vela integration and Retroid Pocket 6 performance profiles remain included. The Windows AOT Rebuild tool is also included.
 
-          The runtime is based on Bloodborne Android 2.5.2. The ARM64 build, RP6 library ABI checks, and clean archive dependency checks passed.
+          The runtime is based on Bloodborne Android 2.5.2. The ARM64 build, Retroid Pocket 6 library ABI checks, and clean archive dependency checks passed.
 
           <!-- bb-upstream-sha:4bbeb78a09cc593f3c364bed01c7cc0b733e5af8 -->
           EOF

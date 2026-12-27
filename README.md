@@ -13,7 +13,12 @@ The release includes the Linux ARM64 runtime and the Windows AOT Rebuild tool, a
 
 ## Online play
 
-BB4Armada supports online play through **The Hunter's Dream**, which uses Discord account linking. You can switch between online and offline play.
+BB4Armada supports two working community online servers:
+
+- **The Hunter's Dream** — Discord account linking.
+- **SuperMedo** — Discord account linking or a SuperMedo Online ID and password.
+
+Both servers can be freely selected in the in-game online settings. Your server choice is saved, and switching servers takes effect on the next game launch. You can also switch between online and offline play. BB4Armada is an independent, unofficial client for these community services.
 
 ## In-app updates
 

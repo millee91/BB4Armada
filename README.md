@@ -30,7 +30,7 @@ All BB4Armada on-device testing has been carried out on a **Retroid Pocket 6 wit
 
 The Rebuild tool includes the **Retroid Pocket 6 optimized AOT profile** (O2, labeled `RP6 Optimized (O2)` in the current Windows tool) AOT compiler profile. Core also provides an optional Retroid Pocket 6 performance profile that uses 960×540 rendering and output, a 30 FPS target, live resolution, and a reduced graphics workload. It sets model detail to Lower (1) and disables chromatic aberration, depth of field, motion blur, SSAO, game anti-aliasing, dynamic shadows and screen-space reflections. The profile uses a separate settings file so the normal settings are preserved.
 
-Other Snapdragon 8 Gen 2 handhelds, such as the AYN Odin 2, Odin 2 Mini, Odin 2 Portal and AYN Thor (Base, Pro and Max), are expected to benefit from the same AOT compiler optimization when running a compatible ARM64 Linux environment. These are hardware-based expectations rather than device compatibility guarantees; firmware, drivers, cooling and OS support may differ.
+Other handhelds with Snapdragon 8 Gen 2 or equivalent silicon, such as the Retroid Pocket Nova (QCS8550 / Adreno 740), AYN Odin 2, Odin 2 Mini, Odin 2 Portal and AYN Thor (Base, Pro and Max), are expected to benefit from the same AOT compiler optimization when running a compatible ARM64 Linux environment. These are hardware-based expectations rather than device compatibility guarantees; firmware, drivers, cooling and OS support may differ.
 
 The **Vela** launch profile requests a 960×540 scene and output and disables the game's internal upscaler so external Vela can handle upscaling and frame generation. Launch with `--vela` when using the Vela setup in Steam.
 

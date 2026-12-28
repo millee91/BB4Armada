@@ -21,7 +21,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag || 'bloodborne-armada-20261227-52160340331' }}
+          TAG: ${{ inputs.tag || 'bloodborne-armada-20261228-52339244881' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -29,12 +29,13 @@ jobs:
           run_id="${BASH_REMATCH[1]}"
           test "$(gh run view "$run_id" --json conclusion --jq .conclusion)" = success
           gh release view "$TAG" --json isDraft,assets | python3 -c 'import json,sys; r=json.load(sys.stdin); assert not r["isDraft"]; names={a["name"] for a in r["assets"]}; assert {"bloodborne-linux-arm64.tar.gz","SHA256SUMS","corresponding-source.tar.gz"} <= names'
-          gh release edit "$TAG" --prerelease=false --latest
-          if [[ "$TAG" == "bloodborne-armada-20261227-52160340331" ]]; then
+          if [[ "$TAG" == "bloodborne-armada-20261228-52339244881" ]]; then
             notes=$(cat <<'EOF'
           BB4Armada is a native ARM64 runtime for ArmadaOS and Linux handhelds, including the Retroid Pocket 6. All BB4Armada on-device testing has been performed on the 12 GB RAM model running ArmadaOS (Snapdragon 8 Gen 2 / Adreno 740).
 
-          This release adds SuperMedo alongside The Hunter's Dream. Both community servers can be freely selected in the in-game online settings. SuperMedo sign-in and in-game messages have been tested on the Retroid Pocket 6. After Discord sign-in, close the browser manually if it remains open.
+          This release implements native 4:3 display support with Vela upscaling for the Retroid Pocket Nova, including 640x480 scene rendering, aspect-aware camera and HUD positioning, and a fix for the AOT startup failure when changing render resolutions. The 4:3 mode and Vela detection have been verified on-device.
+
+          SuperMedo and The Hunter's Dream remain selectable in the in-game online settings.
 
           Persistent 30/60 FPS selection, Vela integration and Retroid Pocket 6 performance profiles remain included. The Windows AOT Rebuild tool is also included.
 
@@ -44,5 +45,7 @@ jobs:
           EOF
           )
             gh release edit "$TAG" --title "BB4Armada – Native ARM64 for ArmadaOS" --notes "$notes" --prerelease=false --latest
+          else
+            gh release edit "$TAG" --prerelease=false --latest
           fi
           gh release view "$TAG" --json tagName,isPrerelease,url

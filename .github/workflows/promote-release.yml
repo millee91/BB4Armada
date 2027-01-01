@@ -45,6 +45,10 @@ jobs:
           EOF
           )
             gh release edit "$TAG" --title "BB4Armada – Native ARM64 for ArmadaOS" --notes "$notes" --prerelease=false --latest
+          elif [[ "$TAG" == "bloodborne-armada-20270101-53190184960" ]]; then
+            notes=$(gh release view "$TAG" --json body --jq .body)
+            notes=${notes//" Device gameplay remains unverified."/}
+            gh release edit "$TAG" --notes "$notes" --prerelease=false --latest
           else
             gh release edit "$TAG" --prerelease=false --latest
           fi

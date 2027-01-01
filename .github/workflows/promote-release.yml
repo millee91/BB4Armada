@@ -21,7 +21,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag || 'bloodborne-armada-20261228-52339244881' }}
+          TAG: ${{ inputs.tag || 'bloodborne-armada-20270101-53190184960' }}
         shell: bash
         run: |
           set -euo pipefail
